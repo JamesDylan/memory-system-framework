@@ -1,12 +1,12 @@
 ---
 name: daily-slack-review
-version: 2026-11-13.1
+version: 2026-12-11.1
 description: >
   Run the user's daily {{PRODUCT}} Slack review. Use this skill whenever the user asks for a
   Slack review, daily standup brief, morning brief, "what did I miss", "catch me
   up on Slack", "run my daily review", or any variation of reviewing recent Slack
-  activity. This skill reads the user's preferred channel list from the memory system,
-  pulls the last 2 days of messages from each channel plus DMs and mentions, and
+  activity. This skill reads the user's own channel list from their private ME.md
+  (suggesting one from where they post, the first time), pulls the last 2 days of messages from each channel plus DMs and mentions, and
   produces a structured brief covering actions, decisions, blockers, stakeholder
   gaps, performance signals, strategic intel, PM team performance, and priority
   shifts. Writes both the brief and the raw pulled signal to _private/0_INBOX, then
@@ -25,15 +25,16 @@ Pull the last 2 days of Slack activity across the user's {{PRODUCT}} channel lis
 mentions, and produce a structured daily brief to start their workday.
 
 **Read `_private/ME.md` first.** It holds the owner's Slack user ID, direct reports,
-watch list and OKR file. Org-level values (channel list, product) are in `ORG.md`.
+watch list, OKR file and Slack channels. Org-level values (product, the team's shared
+channel list) are in `ORG.md`.
 Below, `<OWNER_SLACK_ID>` means the Slack user ID from `_private/ME.md`.
 
 **First time, ask once.** Setup does not ask for these, so if one is still empty, ask
 before the first review, in one message: "Want to add people to your watch list, your
 direct reports, or your OKRs? Say skip for any." Names go into `_private/ME.md`; OKRs
 are pasted and filed with `ingest`. On a skip, write `None` in that ME.md section (for OKRs, replace the OKR
-file's "Not filled in yet" line with `None`; leave ME.md's `OKR file` row alone) so you never ask again. If the channel list (Step 1) has no channels, ask "Which Slack
-channels should the review read?" first: the review cannot run without them.
+file's "Not filled in yet" line with `None`; leave ME.md's `OKR file` row alone) so you never ask again. If the person has no Slack channels yet, Step 1 suggests them
+first: the review cannot run without them.
 
 ---
 
@@ -59,19 +60,34 @@ this call returns immediately and we proceed.
 
 ## Step 1 — Load the channel list
 
-Read the channel list from the memory system:
+Each person reads their own channels. The list is the `## Slack channels` section of
+`_private/ME.md`: one channel per line as
+`[#channel-name](https://{{SLACK_WORKSPACE}}.slack.com/archives/CHANNEL_ID)`. Extract the channel ID
+(the `C…` code after `/archives/`) from each URL.
 
-```
-3_RESOURCES/{{ORG}}/{{ORG}} Slack Channels.md
-```
+**No list yet (the section is missing or has no channels): suggest one, once.** The
+connector can't see starred channels or sidebar sections, so use where the person
+actually talks:
 
-It contains ~36 channels as `[#channel-name](https://{{SLACK_WORKSPACE}}.slack.com/archives/CHANNEL_ID)`.
-Extract the channel ID (the `C…` code after `/archives/`) from each URL.
+1. Search the last 30 days, at most 2 pages each:
+   ```
+   slack_search_public_and_private(query="from:<@OWNER_SLACK_ID> after:<YYYY-MM-DD>", sort="timestamp")
+   slack_search_public_and_private(query="to:me after:<YYYY-MM-DD>", sort="timestamp")
+   ```
+2. Count messages per channel. Leave out DMs and group DMs (Step 2's searches already
+   cover them). Keep the top 15 by count.
+3. Show them as one numbered list (`#name — N messages`) and ask with buttons (the
+   question tool, if you have one): "These are the channels you're most active in. Should
+   your daily review read them?" Choices: "Yes, all of these" and "Let me change it" (then
+   ask which to drop and which to add; find added ones with
+   `slack_search_channels(query="<name>")`). Mention in one line that the team's shared
+   list (`Channel list` in `ORG.md`) is there to add from.
+4. Write the chosen channels into `_private/ME.md` under `## Slack channels` (add the
+   heading after `## Watch list` if it is missing). Never write them to a shared file.
 
 **Do NOT enumerate the workspace** to discover channels — it has 3000+ channels.
-Always use the pre-extracted IDs from this file. If a channel ID ever returns
-`channel_not_found`, fall back to `slack_search_channels(query="<name>")` for that
-one channel only.
+If a channel ID ever returns `channel_not_found`, fall back to
+`slack_search_channels(query="<name>")` for that one channel only.
 
 ---
 
@@ -313,8 +329,9 @@ exist yet` instruction. Diagnosed 7 Aug during ingest.
 
 - Designed to run at the start of each workday. Output always lands in `_private/0_INBOX/`
   (two files — brief + raw), then hands off to `ingest` in the same session.
-- Channel list lives in `3_RESOURCES/{{ORG}}/{{ORG}} Slack Channels.md` — to add or
-  remove channels, edit that file. The skill picks up changes automatically next run.
+- Each person's channel list lives in the `## Slack channels` section of their private
+  ME.md — to add or remove channels, edit it (or ask). The team's shared list
+  (`3_RESOURCES/{{ORG}}/{{ORG}} Slack Channels.md`) is only a place to pick from.
 - Uses the official Slack connector; there are no local caches or tokens to manage.
 - **Diffing, review widget, and apply/log for Move 3 pilot initiatives live in
   `ingest` + `diff-propose` now, not here** (refactored 2026-08-11 — see
