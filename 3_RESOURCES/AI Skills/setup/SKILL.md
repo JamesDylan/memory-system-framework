@@ -1,6 +1,6 @@
 ---
 name: setup
-version: 2026-12-10.1
+version: 2026-12-11.1
 description: >
   First-run setup in one question: "What area do you own?". Fills name, role and
   Slack ID from the Slack profile and the signed-in email, shows the values once and
@@ -60,7 +60,7 @@ changes without them.
 
 ## Step 1: the one question
 
-Ask exactly this, and nothing else:
+Ask exactly this, and nothing else (put it last in your message, alone):
 
 > **What area do you own? One sentence is fine (for example "booking details and
 > post-booking pages").**
@@ -103,7 +103,9 @@ OK?
 New team: add Company and Product lines. Join mode: the shared-notes line is the
 folder you are in.
 
-A correction ("my role is Senior PM") changes that value; show the list again. A
+If you have a question tool with buttons (in Claude Code, AskUserQuestion), ask "OK?" with
+it: choices "OK" and "Change something". Otherwise end the message with "OK?" alone on its
+line. A correction ("my role is Senior PM") changes that value; show the list again. A
 `later` value is fine: the vault lists it under "Not filled in yet". Both vault
 folders must be new or empty; if one has content, say so and ask for another place.
 
@@ -159,23 +161,26 @@ Do this with your own file tools. "The templates folder" is `setup.templates` fr
      Never a normal Windows shortcut: it does not work.
 5. Check `_private` is in the shared vault's `.gitignore`; add `/_private` if not.
    Check: listing `_private` shows `ME.md`.
-6. With Node, run `node .scripts/lint.mjs` once and make a starter file (or folder)
-   for any `_private/` path it still reports missing. Tell the team (in the final
-   summary) to add those paths to `setup.privateFiles`.
 
 If ME.template.md is not in the templates folder, stop and say the team vault has no template for
 a new person (its `setup.templates` needs fixing). Do not invent one.
 
-## Step 5: health check, only if Node is there
+## Step 5: health check (new team only)
 
-With Node, in the shared vault: `node .scripts/lint.mjs`.
+Join mode: skip it on first run. Each run asks the person to approve a command, and the
+team vault was checked already. Say once, after the first win: "There's a health check
+for your notes: ask me for it when you want." When they ask, run it as below.
+
+New team, with Node, in the shared vault: `node .scripts/lint.mjs`.
 
 - New team: the summary must show **0 must-fix**. If not, show the must-fix findings
   and fix only what setup caused.
-- Join mode: an existing team vault may already have must-fix findings that are not
-  yours. Setup is fine when no must-fix finding names `_private/` or the mount
-  (ignore `[run-integrity]` findings: no Slack review has run yet). Say
-  how many the team vault had, in one line, and move on.
+- Join mode (when asked later): an existing team vault may already have must-fix
+  findings that are not yours. Setup is fine when no must-fix finding names `_private/`
+  or the mount (ignore `[run-integrity]` findings: no Slack review has run yet). Say
+  how many the team vault had, in one line. Make a starter file (or folder) for any
+  `_private/` path it reports missing, and tell the team to add it to
+  `setup.privateFiles`.
 - Do not read the whole "Not filled in yet" list out. Say "There's a to-do list of
   things to fill in when you have time: ask me for it."
 
