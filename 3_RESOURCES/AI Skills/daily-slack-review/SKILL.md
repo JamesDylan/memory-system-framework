@@ -28,6 +28,13 @@ mentions, and produce a structured daily brief to start their workday.
 watch list and OKR file. Org-level values (channel list, product) are in `ORG.md`.
 Below, `<OWNER_SLACK_ID>` means the Slack user ID from `_private/ME.md`.
 
+**First time, ask once.** Setup does not ask for these, so if one is still empty, ask
+before the first review, in one message: "Want to add people to your watch list, your
+direct reports, or your OKRs? Say skip for any." Names go into `_private/ME.md`; OKRs
+are pasted and filed with `ingest`. On a skip, write `None` in that ME.md section so
+you never ask again. If the channel list (Step 1) has no channels, ask "Which Slack
+channels should the review read?" first: the review cannot run without them.
+
 ---
 
 ## Step 0 — Confirm the Slack connector is available

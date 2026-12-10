@@ -13,6 +13,7 @@ Engine scripts and skills read the owner's values from this table. Keep the `| K
 | Name | {{OWNER_NAME}} |
 | Short name | {{OWNER}} |
 | Role | {{ROLE}} |
+| Area | {{AREA}} |
 | Manager | {{MANAGER}} |
 | Slack user ID | `{{OWNER_SLACK_ID}}` |
 | OKR file | `_private/2_AREAS/Career/career_development.md` |

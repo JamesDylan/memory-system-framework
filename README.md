@@ -43,11 +43,11 @@ It works in Obsidian, any editor and any agent that can read files. Every change
 
 ## Quickstart (5 minutes)
 
-Needs Python 3, Node and git. Search (qmd) is optional: [docs/setup.md](docs/setup.md#search-qmd).
+Needs git and Python 3. Node runs the health check and is optional. Search (qmd) is optional and Mac-first: [docs/setup.md](docs/setup.md#search-qmd).
 
 1. Clone this repo.
 2. Open the folder in Claude Code, or any agent that can read files and run commands.
-3. Say **"set me up"**. The `setup` skill (`3_RESOURCES/AI Skills/setup/SKILL.md`) asks a few questions, builds your shared and private vaults in new folders, and runs lint.
+3. Say **"set me up"**. The `setup` skill (`3_RESOURCES/AI Skills/setup/SKILL.md`) asks one question (what area do you own?), fills the rest from your Slack profile, asks "OK?", builds your shared and private vaults in new folders, and runs lint if Node is there.
 4. Open the new shared vault and follow [docs/first-week.md](docs/first-week.md).
 
 ## Docs
