@@ -73,7 +73,9 @@ Confirm two things before querying:
 **First time, ask once.** If the OKR file named in `_private/ME.md` still says "Not
 filled in yet" (or is missing), ask "Want to add your goals or OKRs first? Paste them
 and I'll file them." File them with `ingest`. For a team review with no direct reports
-in ME.md, ask "Want to add your direct reports?" and write their names there.
+in ME.md, ask "Want to add your direct reports?" and write their names there. On a skip,
+write `None` (OKRs: replace the OKR file's "Not filled in yet" line with `None`; direct reports: under that ME.md
+heading) so you never ask again.
 
 ## Step 2 — Run the query (mechanically, like Phase 1)
 

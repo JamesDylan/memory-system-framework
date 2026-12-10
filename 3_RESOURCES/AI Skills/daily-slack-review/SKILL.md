@@ -31,8 +31,8 @@ Below, `<OWNER_SLACK_ID>` means the Slack user ID from `_private/ME.md`.
 **First time, ask once.** Setup does not ask for these, so if one is still empty, ask
 before the first review, in one message: "Want to add people to your watch list, your
 direct reports, or your OKRs? Say skip for any." Names go into `_private/ME.md`; OKRs
-are pasted and filed with `ingest`. On a skip, write `None` in that ME.md section so
-you never ask again. If the channel list (Step 1) has no channels, ask "Which Slack
+are pasted and filed with `ingest`. On a skip, write `None` in that ME.md section (for OKRs, replace the OKR
+file's "Not filled in yet" line with `None`; leave ME.md's `OKR file` row alone) so you never ask again. If the channel list (Step 1) has no channels, ask "Which Slack
 channels should the review read?" first: the review cannot run without them.
 
 ---
