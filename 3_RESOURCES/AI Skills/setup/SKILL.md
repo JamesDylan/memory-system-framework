@@ -173,7 +173,8 @@ With Node, in the shared vault: `node .scripts/lint.mjs`.
 - New team: the summary must show **0 must-fix**. If not, show the must-fix findings
   and fix only what setup caused.
 - Join mode: an existing team vault may already have must-fix findings that are not
-  yours. Setup is fine when no must-fix finding names `_private/` or the mount. Say
+  yours. Setup is fine when no must-fix finding names `_private/` or the mount
+  (ignore `[run-integrity]` findings: no Slack review has run yet). Say
   how many the team vault had, in one line, and move on.
 - Do not read the whole "Not filled in yet" list out. Say "There's a to-do list of
   things to fill in when you have time: ask me for it."
