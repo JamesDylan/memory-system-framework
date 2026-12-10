@@ -44,7 +44,8 @@ team can set its own without editing this skill:
 | `sharedPath`, `privatePath` | Default vault folders on Mac and Linux |
 | `sharedPathWindows`, `privatePathWindows` | The same on Windows |
 | `repo` | The team vault's git URL, for the clone case above |
-| `templates` | Folder holding the ME template (ME.template.md) and `templates/` |
+| `privateFiles` | Folders and starter files the private vault needs, so nothing the shared vault points at is missing |
+| `templates` | Folder holding the ME template (ME.template.md) and its templates folder |
 | `lastSkill` | The skill to run when setup is done (the first win) |
 
 If the block is missing, use `~/vaults/memory_system`, `~/vaults/memory_private`,
@@ -114,7 +115,7 @@ Nothing is written before the "OK".
 
 With Python (`python3`, or `python` on Windows): write answers.json in the parent
 folder of the two vaults, never in this checkout or a vault (it holds personal values).
-Shape: `templates/answers.example.json`. Leave out every `later` key. Then:
+Shape: templates/answers.example.json in the engine checkout. Leave out every `later` key. Then:
 
 ```bash
 mkdir -p "<parent>"
@@ -135,8 +136,12 @@ mode, which needs no Python.
 
 Do this with your own file tools. "The templates folder" is `setup.templates` from Step 0.
 
-1. Make the private folders: `0_INBOX`, `1_PROJECTS/Actions`, `2_AREAS`,
-   `3_RESOURCES`, `4_ARCHIVE`.
+1. Make the private vault's skeleton from `setup.privateFiles`: a path ending in `/`
+   is a folder; any other path is a starter file. A .md starter file is its title as
+   a heading, one line on what goes there, and the exact last line
+   `> Not filled in yet.` (lint lists such files as a to-do, not an error). A .base
+   starter file is the single line `# > Not filled in yet.`. Without the list, make
+   `0_INBOX`, `1_PROJECTS/Actions`, `2_AREAS`, `3_RESOURCES` and `4_ARCHIVE`.
 2. Copy ME.template.md from the templates folder to the private vault as `ME.md`. Replace `{{TODAY}}` with
    today's date and each other `{{KEY}}` with its value from Step 3. A `later` value
    becomes `(set KEY)`. Fill the `Area` row with `AREA`; if the template has no such
@@ -154,6 +159,9 @@ Do this with your own file tools. "The templates folder" is `setup.templates` fr
      Never a normal Windows shortcut: it does not work.
 5. Check `_private` is in the shared vault's `.gitignore`; add `/_private` if not.
    Check: listing `_private` shows `ME.md`.
+6. With Node, run `node .scripts/lint.mjs` once and make a starter file (or folder)
+   for any `_private/` path it still reports missing. Tell the team (in the final
+   summary) to add those paths to `setup.privateFiles`.
 
 If ME.template.md is not in the templates folder, stop and say the team vault has no template for
 a new person (its `setup.templates` needs fixing). Do not invent one.
@@ -182,7 +190,7 @@ Say in one line that setup is done and which two folders it made. Then:
   not ask again. That is the end of setup.
 - Otherwise, if the vault has an `area-brief` skill, run that the same way.
 - Otherwise, suggest a first question ("What's the current cycle and who owns
-  what?") and point to `docs/first-week.md`.
+  what?") and point to the first-week guide (docs/first-week.md) if the vault has one.
 
 Mention these only after the first win, in one line each, and only if they apply:
 
