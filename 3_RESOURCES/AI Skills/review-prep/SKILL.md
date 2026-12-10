@@ -70,6 +70,11 @@ Confirm two things before querying:
 - **Frame:** which competencies / OKR / period. Default period = current cycle
   unless the user names an annual/quarterly window.
 
+**First time, ask once.** If the OKR file named in `_private/ME.md` still says "Not
+filled in yet" (or is missing), ask "Want to add your goals or OKRs first? Paste them
+and I'll file them." File them with `ingest`. For a team review with no direct reports
+in ME.md, ask "Want to add your direct reports?" and write their names there.
+
 ## Step 2 — Run the query (mechanically, like Phase 1)
 
 Read the evidence cards for the subject (filter `type: evidence` +

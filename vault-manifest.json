@@ -26,6 +26,33 @@
       "holds": "people and coaching, career, personal areas and projects, inbox, raw Slack pulls, own actions"
     }
   },
+  "setup": {
+    "_comment": "Defaults for the setup skill (3_RESOURCES/AI Skills/setup). A team vault or fork sets its own here. repo: the team vault to clone when setup starts outside one. templates: folder with ME.template.md and templates/. lastSkill: run when setup is done, if the vault has it.",
+    "sharedPath": "~/vaults/memory_system",
+    "privatePath": "~/vaults/memory_private",
+    "sharedPathWindows": "%USERPROFILE%\\vaults\\memory_system",
+    "privatePathWindows": "%USERPROFILE%\\vaults\\memory_private",
+    "repo": "",
+    "privateFiles": [
+      "0_INBOX/",
+      "1_PROJECTS/Actions/",
+      "2_AREAS/{{ORG}}/My Team/",
+      "2_AREAS/{{ORG}}/context/",
+      "2_AREAS/Career/Competencies/",
+      "2_AREAS/Career/Evidence/",
+      "3_RESOURCES/",
+      "4_ARCHIVE/sources/slack/",
+      "4_ARCHIVE/sources/other/",
+      "2_AREAS/{{ORG}}/My Team/Direct Reports.md",
+      "2_AREAS/{{ORG}}/context/stakeholder_notes.md",
+      "2_AREAS/{{ORG}}/context/team_development.md",
+      "2_AREAS/Career/career_development.md",
+      "2_AREAS/Career/Annual Performance Reviews.md",
+      "2_AREAS/Career/Competency_Evidence.base"
+    ],
+    "templates": ".",
+    "lastSkill": ""
+  },
   "qmd_collections": [
     "memory_system",
     "memory_private"

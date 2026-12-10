@@ -114,7 +114,7 @@ def main():
     a.setdefault("PRODUCT_LOWER", a["PRODUCT"].lower())
     a.setdefault("TODAY", datetime.date.today().isoformat())
     a.setdefault("PILOT_INITIATIVE", "Example Initiative")  # init creates its folder, so ORG.md never names a missing one
-    for k in ("ROLE", "MANAGER", "PRODUCT_LONG", "PARTNER", "OWNER_SLACK_ID", "SLACK_WORKSPACE", "PILOT_INITIATIVE", "PILOT", "SECOND_PILOT"):
+    for k in ("ROLE", "AREA", "MANAGER", "PRODUCT_LONG", "PARTNER", "OWNER_SLACK_ID", "SLACK_WORKSPACE", "PILOT_INITIATIVE", "PILOT", "SECOND_PILOT"):
         a.setdefault(k, f"(set {k})")
     shared = os.path.abspath(os.path.expanduser(a["SHARED_VAULT_PATH"]))
     private = os.path.abspath(os.path.expanduser(a["PRIVATE_VAULT_PATH"]))
@@ -198,7 +198,10 @@ def main():
 
     # 4. mount the private vault and keep it out of git
     link = os.path.join(shared, "_private")
-    os.symlink(os.path.relpath(private, shared), link)
+    if os.name == "nt":  # a junction needs no admin rights; a Windows symlink does
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, private], check=True, stdout=subprocess.DEVNULL)
+    else:
+        os.symlink(os.path.relpath(private, shared), link)
     with open(os.path.join(shared, ".gitignore"), "a", encoding="utf-8") as g:
         g.write("\n# Private vault mount (local only, never tracked)\n/_private\n.scripts/lint-report.md\n.scripts/lint-launchd.log\n")
 
@@ -220,7 +223,7 @@ def main():
     print(f"Shared vault:  {shared}\nPrivate vault: {private}\nMounted at:    {link}")
     if left:
         print("Placeholders still unfilled in:", *left, sep="\n  ")
-    print("\nNext: cd into the shared vault, run `git init`, `node .scripts/lint.mjs`, and `.scripts/qmd-bootstrap.sh`.\n"
+    print("\nNext: cd into the shared vault, run `git init` and `node .scripts/lint.mjs`. Search is optional: `.scripts/qmd-bootstrap.sh` (Mac).\n"
           "Fill in ORG.md and _private/ME.md. Never give the private vault a shared remote.")
 
 

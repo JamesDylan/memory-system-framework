@@ -6,7 +6,9 @@ Needs Python 3, Node and git. Search is optional and needs qmd (`npm install -g 
 
 ## Guided: say "set me up"
 
-Open the engine checkout in Claude Code (or any agent that can read files and run commands) and say **"set me up"**. The `setup` skill (`3_RESOURCES/AI Skills/setup/SKILL.md`) asks a few questions, shows you every value for approval, writes the answers file outside the checkout, builds both vaults and runs lint. It ends with the list of files still to fill in.
+Open the engine checkout in Claude Code (or any agent that can read files and run commands) and say **"set me up"**. The `setup` skill (`3_RESOURCES/AI Skills/setup/SKILL.md`) asks one question (what area do you own?), fills your name, role and Slack ID from your Slack profile, shows the values once and asks "OK?". Then it writes the answers file outside the checkout, builds both vaults, runs lint if Node is there, and runs the vault's first-win skill if it has one (`setup.lastSkill` in `vault-manifest.json`). Watch list, direct reports, Slack channels and OKRs are asked later, by the skill that first needs them.
+
+**Joining a team vault.** Someone on your team already set up the shared vault? Clone it, open the clone and say "set me up". Setup builds only your private vault beside it and mounts it as `_private`. This needs git only: no Python, no Node. The team sets its default folders, the template folder and the first-win skill in the `setup` block of its `vault-manifest.json`.
 
 ## By hand
 
