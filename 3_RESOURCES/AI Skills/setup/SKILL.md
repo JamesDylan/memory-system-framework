@@ -168,8 +168,7 @@ a new person (its `setup.templates` needs fixing). Do not invent one.
 ## Step 5: health check (new team only)
 
 Join mode: skip it on first run. Each run asks the person to approve a command, and the
-team vault was checked already. Say once, after the first win: "There's a health check
-for your notes: ask me for it when you want." When they ask, run it as below.
+team vault was checked already. Offer it after the first win (Step 6). When they ask, run it as below.
 
 New team, with Node, in the shared vault: `node .scripts/lint.mjs`.
 
@@ -184,7 +183,7 @@ New team, with Node, in the shared vault: `node .scripts/lint.mjs`.
 - Do not read the whole "Not filled in yet" list out. Say "There's a to-do list of
   things to fill in when you have time: ask me for it."
 
-Without Node: skip it, and say once: "There's a weekly health check for your notes.
+New team without Node: skip it, and say once: "There's a weekly health check for your notes.
 It needs Node.js. Want it later? Just ask."
 
 ## Step 6: the first win
@@ -200,6 +199,8 @@ Say in one line that setup is done and which two folders it made. Then:
 
 Mention these only after the first win, in one line each, and only if they apply:
 
+- "There's a health check for your notes: ask me for it when you want." (join mode; with
+  no Node, add "It needs Node.js.")
 - "Search is off. On a Mac, say *turn on search* when you want it (one 1 GB
   download)." Search (qmd, `.scripts/qmd-bootstrap.sh`) is Mac-first; do not offer it
   on Windows.
