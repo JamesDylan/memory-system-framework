@@ -30,6 +30,8 @@ Follow `docs/doctrine.md`. The rules this skill leans on most: **Read only what 
 
 ## Step 0 — Read first, always
 
+**To find anything, search with qmd before grep** (MCP `query` and `get`; how-to: `3_RESOURCES/AI Skills/.agents/skills/qmd/SKILL.md`). Load the tools first if they are deferred.
+
 1. `docs/doctrine.md` — the rules this skill names, once per session.
 2. `memory_index.md` — the master guide and router (loading model, SoT table,
    query patterns). **This is the authority; if this skill and the
@@ -72,6 +74,8 @@ This skill orchestrates; it does not do their jobs.
 | "what patterns are emerging", "connect the dots across the month" | **`emerge`** — surfaces unnamed patterns in the recent window |
 | "connect X and Y", "non-obvious link between…", "cross-pollinate" | **`connect`** — bridges domains via semantic search |
 | "prep [PM]'s review", "prep my review", "assemble my OKR2 evidence", "what's the evidence for [competency]", promotion/raise case | **`review-prep`** — queries the performance-evidence graph, follows pointers to canonical wins, drafts WHAT/HOW/LEARN (PM) or decision-first (the user) |
+
+Skills this table does not list are routed in `memory_index.md` (the vault's own skills included).
 
 When delegating, stop and let that skill's doctrine drive. Don't half-do an
 ingest from inside a status conversation.
