@@ -4,6 +4,8 @@ These seats are examples, not live jobs. They ran in the author's vault; the sta
 
 Last verified: 2026-11-18.
 
+**Frozen examples.** These seat folders are frozen examples: a snapshot as of 2026-12-12 (framework commit 42b8db2), not kept in sync with any live vault. Live seats differ (for example `meeting-ingest`). To start a seat, copy from `templates/seat/` and use an example only as a reference.
+
 ## What is running
 
 | Seat | Job | When it runs | Status | Who is accountable |

@@ -34,5 +34,12 @@ People whose unanswered questions are raised first in the daily brief.
 |---|---|
 | | |
 
+## Slack channels
+
+Channels your daily Slack review reads, one per line as `[#name](channel link)`. Empty:
+the review suggests some from where you post, the first time it runs.
+
+-
+
 ## Exec-presence tasks
 

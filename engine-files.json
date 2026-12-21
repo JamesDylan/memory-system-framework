@@ -18,6 +18,7 @@
     "engine-files.json"
   ],
   "exclude": [
+    "README.md",
     ".scripts/lint.config.org.json",
     "*.upstream"
   ],
