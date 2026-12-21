@@ -1,6 +1,6 @@
 ---
 name: watch
-description: Watch a video (URL or local path) and turn it into a Claude skill/context proposal. Extracts scene-change frames, pacing metrics (cuts/min, shot length), and a dense 0-10s hook microscope; pulls transcript from native captions first, then a local whisper.cpp model by default (cloud Whisper is opt-in only, never automatic). Answers the user's question grounded in frames + transcript, then composes a Claude-actionable "build this" proposal (new skill / skill extension / context-process change) and drops it into the second brain's `_private/0_INBOX` (configurable via `$WATCH_INBOX_DIR`) for the `ingest` skill to route.
+description: Watch a video (URL or local path) and turn it into a Claude skill/context proposal. Extracts scene-change frames, pacing metrics (cuts/min, shot length), and a dense 0-10s hook microscope; pulls transcript from native captions first, then a local speech model (Cohere Transcribe 2 Nano) by default (cloud Whisper is opt-in only, never automatic). Answers the user's question grounded in frames + transcript, then composes a Claude-actionable "build this" proposal (new skill / skill extension / context-process change) and drops it into the second brain's `_private/0_INBOX` (configurable via `$WATCH_INBOX_DIR`) for the `ingest` skill to route.
 argument-hint: "<video-url-or-path> [what you want Claude to learn/build from it]"
 allowed-tools: Bash, Read, Write, Edit, AskUserQuestion
 homepage: https://github.com/taoufik123-collab/claude-watch
@@ -10,11 +10,11 @@ license: MIT
 user-invocable: true
 ---
 
-> **Canonical copy note (added 2026-08-16):** This is the single source of truth for the `/watch` skill's instructions. `/watch` is installed as a Claude Code **plugin** (`claude-watch`), and the plugin's own `SKILL.md` at `~/.claude/plugins/cache/claude-watch/watch/0.2.0/SKILL.md` (and the matching marketplace copy) is now a **thin pointer** to this file — every `/watch` invocation reads this file fresh and follows it. `${CLAUDE_SKILL_DIR}` below resolves correctly to the plugin's real cache directory *only in that context* (the harness sets it for the actual invoked skill, `watch:watch`) — if this file is ever read standalone outside a `/watch` invocation, `${CLAUDE_SKILL_DIR}` means `~/.claude/plugins/cache/claude-watch/watch/0.2.0`. **The `scripts/` and `hooks/` files alongside this note are reference copies only** — the actual code that runs still lives in and executes from the plugin's own directory (by the user's choice, 2026-08-16 — see CHANGELOG). If you edit transcription/preflight behavior, the plugin's own `scripts/setup.py` and `hooks/scripts/check-setup.sh` must be edited too, or they will drift out of sync with this documented copy.
+> **Canonical copy note (added 2026-08-16):** This is the single source of truth for the `/watch` skill's instructions. `/watch` is installed as a Claude Code **plugin** (`claude-watch`), and the plugin's own `SKILL.md` at `~/.claude/plugins/cache/claude-watch/watch/0.2.0/SKILL.md` (and the matching marketplace copy) is now a **thin pointer** to this file — every `/watch` invocation reads this file fresh and follows it. `${CLAUDE_SKILL_DIR}` below resolves correctly to the plugin's real cache directory *only in that context* (the harness sets it for the actual invoked skill, `watch:watch`) — if this file is ever read standalone outside a `/watch` invocation, `${CLAUDE_SKILL_DIR}` means `~/.claude/plugins/cache/claude-watch/watch/0.2.0`. **The `scripts/` and `hooks/` files alongside this note are reference copies only** — the actual code that runs still lives in and executes from the plugin's own directory (by the user's choice, 2026-08-16 — see CHANGELOG). If you edit transcription/preflight behavior, the plugin's own `scripts/setup.py`, `scripts/transcribe_local.py` and `hooks/scripts/check-setup.sh` must be edited too, or they will drift out of sync with this documented copy.
 
 # /watch — Claude watches a video, then writes itself a build ticket
 
-You don't have a video input; this skill gives you one. A Python script downloads the video, extracts frames as JPEGs (one per detected shot via scene-change), gets a timestamped transcript (native captions first, then a **local whisper.cpp model by default** — cloud Whisper is opt-in only, never automatic), runs editorial pacing metrics, and microscopes the first 10 seconds at higher density. You `Read` each frame path to see the images, combine them with the transcript to answer the user, then — this is the point of the skill — compose a **Claude-actionable proposal**: concrete instructions for creating a new skill, extending an existing one, or adding new context/process, grounded in what the video actually showed. That proposal gets staged in the second brain's `_private/0_INBOX` and handed off to the `ingest` skill.
+You don't have a video input; this skill gives you one. A Python script downloads the video, extracts frames as JPEGs (one per detected shot via scene-change), gets a timestamped transcript (native captions first, then a **local Cohere Transcribe 2 Nano model by default** — cloud Whisper is opt-in only, never automatic), runs editorial pacing metrics, and microscopes the first 10 seconds at higher density. You `Read` each frame path to see the images, combine them with the transcript to answer the user, then — this is the point of the skill — compose a **Claude-actionable proposal**: concrete instructions for creating a new skill, extending an existing one, or adding new context/process, grounded in what the video actually showed. That proposal gets staged in the second brain's `_private/0_INBOX` and handed off to the `ingest` skill.
 
 **This skill exists for exactly one job:** converting ideas seen in a YouTube/Instagram video into something Claude can build or adopt. It is not a general "summarize this video" tool — every run ends in a build-ready document, not a viewing note.
 
@@ -27,7 +27,7 @@ You don't have a video input; this skill gives you one. A Python script download
 - **The deliverable is a new file you write yourself:** a Skill/Context Proposal (format below), staged directly into `_private/0_INBOX`.
 - **No Obsidian-vault detection, no wiki writes.** Destination is always the second brain's inbox, resolved per the Configuration section. Routing the proposal into wiki/permanent storage is the `ingest` skill's job, not this skill's.
 
-None of the above add new dependencies — pure ffmpeg + stdlib + the existing Whisper backend.
+None of the above add new dependencies — pure ffmpeg + stdlib + the existing transcription backend.
 
 ## Configuration — the inbox destination
 
@@ -59,14 +59,14 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/setup.py" --check
 
 This is a <100ms lookup. On exit 0, the script emits **nothing** — proceed to Step 1 without comment. **Do NOT announce "setup is complete" to the user** — they don't need a status message on every turn. The only acceptable user-visible output from Step 0 is when remediation is required.
 
-`setup.py` treats a working local whisper.cpp setup (venv + a ggml model on disk) as fully "ready" on its own — no cloud key is needed or expected. Once local is set up once, every future `/watch` run on this machine stays silent at Step 0 and uses local transcription automatically. **Do not re-ask the user which backend they want on a run where `--check` already exits 0** — that already-answered question is exactly what this preflight exists to remember.
+`setup.py` treats a working local setup (venv + the downloaded model) as fully "ready" on its own — no cloud key is needed or expected. Once local is set up once, every future `/watch` run on this machine stays silent at Step 0 and uses local transcription automatically. **Do not re-ask the user which backend they want on a run where `--check` already exits 0** — that already-answered question is exactly what this preflight exists to remember.
 
 On non-zero exit, follow the table:
 
 | Exit | Meaning | Action |
 |------|---------|--------|
 | `2` | Missing binaries (`ffmpeg` / `ffprobe` / `yt-dlp`) | Run installer |
-| `3` | No transcription path (no local model/venv, and no cloud key) | Run installer — it auto-sets up local whisper.cpp if a model can be found; only ask the user something if that fails (see below) |
+| `3` | No transcription path (no local model/venv, and no cloud key) | Run installer — it installs the local model; only ask the user something if that fails (see below) |
 | `4` | Both missing | Run installer, then handle remaining exit-3 case if it persists |
 
 The installer is idempotent — safe to re-run:
@@ -75,13 +75,13 @@ The installer is idempotent — safe to re-run:
 python3 "${CLAUDE_SKILL_DIR}/scripts/setup.py"
 ```
 
-On macOS with Homebrew, it auto-installs `ffmpeg` and `yt-dlp`. On Linux/Windows, it prints the exact install commands for the user to run. It scaffolds `~/.config/watch/.env` with commented placeholders at `0600` perms. For transcription, it **automatically**: searches known local-model locations (`~/Library/Application Support/Amical/models/*.bin`, `~/.config/watch/models/*.bin`, or a path pinned via `WATCH_LOCAL_WHISPER_MODEL` in the `.env`), and if a model is found, creates `~/.local/share/watch-venv` and installs `pywhispercpp` into it — all without prompting. It writes `SETUP_COMPLETE=true` once a transcription path (local or cloud) is confirmed working, so the next session stays silent.
+On macOS with Homebrew, it auto-installs `ffmpeg` and `yt-dlp`. On Linux/Windows, it prints the exact install commands for the user to run. It scaffolds `~/.config/watch/.env` with commented placeholders at `0600` perms. For transcription, it **automatically** creates `~/.local/share/watch-venv`, installs `transformers` into it and downloads `CohereLabs/cohere-transcribe-2.0-nano` (~0.9 GB, once, into the Hugging Face cache) — all without prompting. It writes `SETUP_COMPLETE=true` once a transcription path (local or cloud) is confirmed working, so the next session stays silent.
 
-**If Homebrew itself is broken (e.g. ownership drift on `/opt/homebrew/*`)** — do not silently run `sudo chown -R`; confirm with the user first, since it's a privileged, system-wide fix. A no-sudo fallback: `pip install --user yt-dlp static-ffmpeg` inside a dedicated venv (`python3 -m venv ~/.local/share/watch-venv` — the same venv the local-whisper setup uses), then symlink the resulting `ffmpeg`/`ffprobe`/`yt-dlp` binaries into `~/.local/bin` (must be on `$PATH`). The scripts only need those three names resolvable via `shutil.which`, not brew specifically.
+**If Homebrew itself is broken (e.g. ownership drift on `/opt/homebrew/*`)** — do not silently run `sudo chown -R`; confirm with the user first, since it's a privileged, system-wide fix. A no-sudo fallback: `pip install --user yt-dlp static-ffmpeg` inside a dedicated venv (`python3 -m venv ~/.local/share/watch-venv` — the same venv the local transcription setup uses), then symlink the resulting `ffmpeg`/`ffprobe`/`yt-dlp` binaries into `~/.local/bin` (must be on `$PATH`). The scripts only need those three names resolvable via `shutil.which`, not brew specifically.
 
-**If the installer still can't find a local model (exit 3 persists):** this is the only case where you ask the user anything, and even then, local stays the default framing. Use `AskUserQuestion` with local transcription as the recommended/first option: (a) point it at a model they already have via `WATCH_LOCAL_WHISPER_MODEL` in `~/.config/watch/.env`, (b) download a ggml model into `~/.config/watch/models/` (e.g. from the whisper.cpp model repo) and re-run the installer, (c) opt in to a cloud key (Groq preferred, then OpenAI) if they'd rather not manage a local model, or (d) skip transcription entirely (`--no-whisper`, frames-only). Do not default to (c) — it's an opt-in, not the fallback of first resort.
+**If the installer can't set up the local model (exit 3 persists):** this is the only case where you ask the user anything, and even then, local stays the default framing. Use `AskUserQuestion` with local transcription as the recommended/first option: (a) fix what the installer reported (usually network or disk space) and re-run it, (b) opt in to a cloud key (Groq preferred, then OpenAI) if they'd rather not manage a local model, or (c) skip transcription entirely (`--no-whisper`, frames-only). Do not default to (b) — it's an opt-in, not the fallback of first resort.
 
-**Structured mode (optional):** `python3 "${CLAUDE_SKILL_DIR}/scripts/setup.py" --json` emits `{status, first_run, missing_binaries, whisper_backend, has_api_key, has_local_whisper, local_model_path, local_python, config_file, platform}` where `status` is one of `ready | needs_install | needs_key | needs_install_and_key`, and `whisper_backend` is `"local"` whenever a local model is available (preferred over cloud even if a cloud key also happens to be set). Use `local_model_path` / `local_python` directly in Step "Local transcription" below instead of re-deriving them by hand.
+**Structured mode (optional):** `python3 "${CLAUDE_SKILL_DIR}/scripts/setup.py" --json` emits `{status, first_run, missing_binaries, whisper_backend, has_api_key, has_local_model, local_python, config_file, platform}` where `status` is one of `ready | needs_install | needs_key | needs_install_and_key`, and `whisper_backend` is `"local"` whenever a local model is available (preferred over cloud even if a cloud key also happens to be set). Use `local_python` directly in Step "Local transcription" below instead of re-deriving it by hand.
 
 Within a single session, you can skip Step 0 on follow-up `/watch` calls — once `--check` returned 0, nothing about the environment changes between turns.
 
@@ -160,20 +160,15 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/watch.py" "$URL" --start 1:12:00
 
 ### Local transcription (the default path whenever native captions are missing)
 
-This runs on **every** `/watch` call where the source has no native captions — not something to ask the user about first. Step 0 already confirmed `has_local_whisper: true` with a `local_model_path` and `local_python` (from `setup.py --json`); use those directly rather than re-deriving them:
+This runs on **every** `/watch` call where the source has no native captions — not something to ask the user about first. Step 0 already confirmed `has_local_model: true` with a `local_python` (from `setup.py --json`); use that directly rather than re-deriving it:
 
 1. `watch.py` was already run with `--no-whisper` in Step 2, so the report's `Transcript:` field reads "none available" — expected, you're providing it yourself now.
 2. `ffmpeg -y -i <workdir>/download/video.mp4 -vn -ac 1 -ar 16000 <workdir>/audio.wav`
-3. Transcribe using the venv's interpreter directly (no activation needed, and skip any `pip install` — Step 0's preflight already guarantees `pywhispercpp` is installed there):
+3. Transcribe using the venv's interpreter directly (no activation needed, and skip any `pip install` — Step 0's preflight already guarantees `transformers` is installed there):
    ```bash
-   <local_python> -c "
-   from pywhispercpp.model import Model
-   m = Model('<local_model_path>')
-   for seg in m.transcribe('<workdir>/audio.wav'):
-       print(f'[{seg.t0/100:.1f}-{seg.t1/100:.1f}] {seg.text}')
-   "
+   <local_python> "${CLAUDE_SKILL_DIR}/scripts/transcribe_local.py" <workdir>/audio.wav
    ```
-   (`seg.t0`/`seg.t1` are centiseconds.)
+   It prints `[start-end] text` lines, times in seconds, and detects the language.
 4. Use these timestamped segments exactly as you would the script's own transcript when reading frames and composing the proposal.
 
 **Only reach for cloud Whisper** if the user has explicitly configured `GROQ_API_KEY`/`OPENAI_API_KEY` AND told you they want cloud transcription for this run specifically (e.g. their local model is a poor fit for a language it doesn't handle well) — never as an automatic fallback when local is available. To use cloud instead for one run: skip `--no-whisper` in Step 2 and let the script's own Whisper step run, per "Transcription" below.
@@ -254,7 +249,7 @@ If `$INBOX_DIR` does not resolve, print `📄 Proposal (no inbox found): <workdi
 The script gets a timestamped transcript in one of three ways, in this priority order:
 
 1. **Native captions (free, always preferred over any transcription).** yt-dlp pulls manual or auto-generated subtitles from the source platform if available. No audio work needed at all.
-2. **Local whisper.cpp (default whenever captions are missing).** Run with `--no-whisper` and transcribe locally per "Local transcription" above — fully offline, no audio leaves the machine, no per-call cost. This is what runs by default; not conditional on anything except captions being absent.
+2. **Local Cohere Transcribe 2 Nano (default whenever captions are missing).** Run with `--no-whisper` and transcribe locally per "Local transcription" above — fully offline, no audio leaves the machine, no per-call cost. This is what runs by default; not conditional on anything except captions being absent.
 3. **Cloud Whisper API — opt-in only, not automatic.** Only used when the user has explicitly configured a cloud key AND asked for cloud transcription on this run. If invoked (by omitting `--no-whisper`), the script extracts audio (`ffmpeg -vn -ac 1 -ar 16000 -b:a 64k`, ~0.5 MB/min) and uploads it to whichever Whisper API has a key configured:
    - **Groq** — `whisper-large-v3`. Get a key at console.groq.com/keys.
    - **OpenAI** — `whisper-1`. Get a key at platform.openai.com/api-keys.
@@ -264,12 +259,12 @@ The script gets a timestamped transcript in one of three ways, in this priority 
 
 ## Failure modes and handling
 
-- **Setup preflight failed** → run `python3 "${CLAUDE_SKILL_DIR}/scripts/setup.py"` (auto-installs ffmpeg/yt-dlp via brew on macOS, scaffolds the `.env`, and auto-sets-up local whisper.cpp if a model can be found — see Step 0). Only if that still leaves no transcription path at all, ask the user via `AskUserQuestion`, with local options (point at an existing model, download one) offered ahead of cloud.
+- **Setup preflight failed** → run `python3 "${CLAUDE_SKILL_DIR}/scripts/setup.py"` (auto-installs ffmpeg/yt-dlp via brew on macOS, scaffolds the `.env`, and installs the local model — see Step 0). Only if that still leaves no transcription path at all, ask the user via `AskUserQuestion`, with fixing the local install offered ahead of cloud.
 - **Homebrew itself is broken** → don't `sudo chown` without asking. Offer the pip/venv fallback described in Step 0.
-- **No transcript available** → captions missing AND local whisper.cpp genuinely unavailable (no model found anywhere, or `pywhispercpp` install failed) AND no cloud key configured. Script prints a hint pointing to setup. Proceed frames-only and tell the user; note the gap in the proposal's Caveats section.
+- **No transcript available** → captions missing AND the local model genuinely unavailable (install or download failed) AND no cloud key configured. Script prints a hint pointing to setup. Proceed frames-only and tell the user; note the gap in the proposal's Caveats section.
 - **Long video warning printed** → acknowledge it in your answer. Offer to re-run focused on a specific section via `--start`/`--end` rather than a sparse full-video scan.
 - **Download fails** → yt-dlp's error goes to stderr. If it's a login-required or region-locked video, tell the user plainly; do not keep retrying.
-- **Local transcription fails** (venv broken, model file corrupt/unreadable) → re-run `setup.py` to re-verify the venv/model, or ask the user for a different model path via `WATCH_LOCAL_WHISPER_MODEL`. Do not silently fall back to a cloud API without asking first.
+- **Local transcription fails** (venv broken, model file corrupt/unreadable) → re-run `setup.py` to re-verify the venv/model. Do not silently fall back to a cloud API without asking first.
 - **Cloud Whisper request fails** (only relevant if the user explicitly opted into path 3) → the error is printed to stderr (likely: invalid key, rate limit, or 25 MB upload limit on a very long video). Retry with `--whisper openai` if Groq failed (or vice versa), or fall back to local transcription instead.
 - **No inbox directory resolves** → don't block on it. Write the proposal to the workdir as `proposal.md`, tell the user where it is, and suggest `$WATCH_INBOX_DIR`.
 - **`ingest` handoff fails partway** → don't roll back the staged file. Tell the user what failed; the proposal is still sitting in `_private/0_INBOX` and they can re-run `ingest` against it directly.
@@ -288,11 +283,11 @@ If you already watched a video this session and the user asks a follow-up, do **
 **What this skill does:**
 - Runs `yt-dlp` locally to download the video and pull native captions when the source supports them (public data; the request goes directly to whatever host the URL points at)
 - Runs `ffmpeg` / `ffprobe` locally to extract frames as JPEGs and, when captions are missing, a mono 16 kHz audio clip
-- **Default path:** transcribes that audio clip locally via a whisper.cpp ggml model through `pywhispercpp` (in `~/.local/share/watch-venv`) — no audio leaves the machine, no API call is made
+- **Default path:** transcribes that audio clip locally with Cohere Transcribe 2 Nano through `transformers` (in `~/.local/share/watch-venv`) — no audio leaves the machine, no API call is made
 - **Opt-in only, never automatic:** sends the extracted audio clip to Groq's Whisper API (`api.groq.com/openai/v1/audio/transcriptions`) or OpenAI's (`api.openai.com/v1/audio/transcriptions`) — only when the user has explicitly asked for cloud transcription on that run (see "Transcription")
 - Writes the downloaded video, frames, audio, and an intermediate transcript to a working directory under the system temp dir (or `--out-dir` if specified) so Claude can `Read` them
-- Reads / creates `~/.config/watch/.env` (mode `0600`) to store optional cloud Whisper key(s), an optional pinned local-model path (`WATCH_LOCAL_WHISPER_MODEL`), and a `SETUP_COMPLETE` marker. As a fallback, also reads `.env` in the current working directory
-- Searches `~/Library/Application Support/Amical/models/*.bin` and `~/.config/watch/models/*.bin` for a local whisper.cpp model, and creates/uses `~/.local/share/watch-venv` (installing `pywhispercpp` into it) — all locally, nothing uploaded
+- Reads / creates `~/.config/watch/.env` (mode `0600`) to store optional cloud Whisper key(s), and a `SETUP_COMPLETE` marker. As a fallback, also reads `.env` in the current working directory
+- Creates/uses `~/.local/share/watch-venv` (installing `transformers` into it) and downloads the speech model from Hugging Face into `~/.cache/huggingface` on first setup — nothing uploaded
 - Writes exactly one new markdown file (the Skill/Context Proposal) — plus, occasionally, a handful of hero-frame images cited as evidence — into `$INBOX_DIR` (default `_private/0_INBOX/` under the vault root)
 - Invokes the `ingest` skill against that file — `ingest` owns all further reads/writes into the second brain's wiki/permanent storage; this skill does not touch that directly
 
@@ -306,6 +301,6 @@ If you already watched a video this session and the user asks a follow-up, do **
 - Does not write to the second brain's wiki/permanent storage directly — that's `ingest`'s job, invoked as a separate step
 - Does not run `sudo` or modify system-wide package managers without explicit user confirmation first
 
-**Bundled scripts:** `scripts/watch.py` (entry point), `scripts/download.py` (yt-dlp wrapper), `scripts/frames.py` (ffmpeg uniform + scene-change extraction + hero selection), `scripts/pacing.py` (editorial metrics), `scripts/hook.py` (0-10s microscope), `scripts/report.py` (structured report emitter — evidence only, see above), `scripts/transcribe.py` (caption selection + Whisper orchestration), `scripts/whisper.py` (Groq / OpenAI clients, supports word-level timestamps), `scripts/setup.py` (preflight + installer)
+**Bundled scripts:** `scripts/watch.py` (entry point), `scripts/download.py` (yt-dlp wrapper), `scripts/frames.py` (ffmpeg uniform + scene-change extraction + hero selection), `scripts/pacing.py` (editorial metrics), `scripts/hook.py` (0-10s microscope), `scripts/report.py` (structured report emitter — evidence only, see above), `scripts/transcribe.py` (caption selection + Whisper orchestration), `scripts/whisper.py` (Groq / OpenAI clients, supports word-level timestamps), `scripts/transcribe_local.py` (local transcription with timestamps), `scripts/setup.py` (preflight + installer)
 
 Review scripts before first use to verify behavior.

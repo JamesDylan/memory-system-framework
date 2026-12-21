@@ -4,6 +4,7 @@ Changes to the engine, by tag. A vault's own changes go in its root CHANGELOG.md
 
 ## Unreleased
 
+- **`/watch` transcribes with Cohere Transcribe 2 Nano.** It replaces whisper.cpp for videos without captions. The skill's `setup.py` installs `transformers` in the watch venv and downloads the model (~0.9 GB), so no existing Whisper model is needed. New `scripts/transcribe_local.py` prints the timestamped transcript. `WATCH_LOCAL_WHISPER_MODEL` is no longer read.
 - **Own Slack channels.** `daily-slack-review` reads each person's channels from a new `## Slack channels` section of their private ME.md instead of the team's shared list. The first time, it suggests the 15 channels they post in most (30 days of `from:me` and `to:me` search; the connector can't see starred channels) and asks with buttons. The shared list in ORG.md is only a place to pick from.
 - **First run: buttons and fewer prompts.** Setup asks its "OK?" with the agent's question tool (buttons) when there is one, and puts the area question last, alone. Join mode skips the health check on first run (it asked for approval each time) and offers it after the first win; new-team setup still runs it.
 - **Setup review fixes.** `daily-slack-review` and `review-prep` record a skipped OKR or direct-reports question as `None` (OKRs in the OKR file), so they never ask twice. Setup's join-mode health check ignores `[run-integrity]` findings on day one.

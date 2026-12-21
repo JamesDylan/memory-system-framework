@@ -36,9 +36,8 @@ ENV_TEMPLATE = """# /watch API configuration
 # (or when you point /watch at a local file with no subtitles).
 #
 # LOCAL TRANSCRIPTION IS THE DEFAULT AND PREFERRED PATH — no audio leaves this
-# machine. It needs a whisper.cpp ggml model on disk and the `watch-venv`
-# environment (both auto-detected/auto-set-up by this script; see
-# WATCH_LOCAL_WHISPER_MODEL below to pin a specific model).
+# machine. It uses Cohere Transcribe 2 Nano in the `watch-venv` environment;
+# this script installs both.
 #
 # GROQ_API_KEY / OPENAI_API_KEY are OPT-IN cloud fallbacks only — set one
 # only if you explicitly want cloud transcription instead of local. Leave
@@ -49,19 +48,15 @@ ENV_TEMPLATE = """# /watch API configuration
 
 GROQ_API_KEY=
 OPENAI_API_KEY=
-
-# Optional: pin an exact local whisper.cpp ggml model path. If unset, the
-# installer searches known locations (e.g. Amical's dictation app model) and
-# ~/.config/watch/models/*.bin.
-WATCH_LOCAL_WHISPER_MODEL=
 """
 
 LOCAL_VENV = Path.home() / ".local" / "share" / "watch-venv"
-LOCAL_MODEL_DIR = CONFIG_DIR / "models"
-LOCAL_MODEL_SEARCH_DIRS = [
-    Path.home() / "Library" / "Application Support" / "Amical" / "models",
-    LOCAL_MODEL_DIR,
-]
+LOCAL_MODEL_ID = "CohereLabs/cohere-transcribe-2.0-nano"  # keep in sync with transcribe_local.py
+LOCAL_PACKAGE = "transformers[torch,audio]>=5.27.0"
+HF_CACHE = Path(
+    os.environ.get("HF_HUB_CACHE")
+    or Path(os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface") / "hub"
+)
 
 
 def _which(name: str) -> str | None:
@@ -123,40 +118,22 @@ def _venv_python() -> Path | None:
     return candidate if candidate.exists() else None
 
 
-def _venv_has_pywhispercpp() -> bool:
-    py = _venv_python()
-    if py is None:
-        return False
+def _venv_has_transformers() -> bool:
     # Cheap existence check instead of spawning the interpreter every call —
     # this runs on every /watch invocation and must stay near-instant.
-    site_pkgs = LOCAL_VENV / "lib"
-    if not site_pkgs.is_dir():
-        return False
-    return any(site_pkgs.glob("python*/site-packages/pywhispercpp"))
+    # cohere_asr_v2 is the model's own module, so an older transformers fails.
+    return _venv_python() is not None and any(
+        LOCAL_VENV.glob("lib/python*/site-packages/transformers/models/cohere_asr_v2")
+    )
 
 
-def _find_local_model() -> Path | None:
-    pinned = _read_env_key("WATCH_LOCAL_WHISPER_MODEL")
-    if pinned:
-        p = Path(pinned).expanduser()
-        if p.is_file():
-            return p
-    for d in LOCAL_MODEL_SEARCH_DIRS:
-        if not d.is_dir():
-            continue
-        matches = sorted(d.glob("*.bin"))
-        if matches:
-            # Prefer a "turbo" model (faster) if more than one is present.
-            turbo = [m for m in matches if "turbo" in m.name.lower()]
-            return turbo[0] if turbo else matches[0]
-    return None
+def _local_model_downloaded() -> bool:
+    repo = HF_CACHE / f"models--{LOCAL_MODEL_ID.replace('/', '--')}"
+    return any(repo.glob("snapshots/*/model.safetensors"))
 
 
-def _have_local_whisper() -> tuple[bool, Path | None]:
-    if not _venv_has_pywhispercpp():
-        return False, None
-    model = _find_local_model()
-    return (model is not None), model
+def _have_local_model() -> bool:
+    return _venv_has_transformers() and _local_model_downloaded()
 
 
 def is_first_run() -> bool:
@@ -255,14 +232,14 @@ def _install_hint_windows(missing: list[str]) -> str:
 def _status() -> dict:
     """Structured preflight snapshot.
 
-    Local whisper.cpp is the preferred, default transcription path — checked
+    The local model is the preferred, default transcription path — checked
     and preferred ahead of any cloud key. A cloud key alone (no local model)
     still counts as "ready" for the fallback case, but `whisper_backend` will
     report "local" whenever a local model is available, even if a cloud key
     is also configured, so /watch stays local-first by default.
     """
     missing = _check_binaries()
-    has_local, local_model = _have_local_whisper()
+    has_local = _have_local_model()
     has_key, cloud_backend = _have_api_key()
 
     has_whisper = has_local or has_key
@@ -286,8 +263,7 @@ def _status() -> dict:
         "missing_binaries": missing,
         "whisper_backend": backend,
         "has_api_key": has_key,
-        "has_local_whisper": has_local,
-        "local_model_path": str(local_model) if local_model else None,
+        "has_local_model": has_local,
         "local_python": str(_venv_python()) if _venv_python() else None,
         "config_file": str(CONFIG_FILE),
         "platform": platform.system(),
@@ -298,7 +274,7 @@ def cmd_check() -> int:
     """Silent-on-success preflight.
 
     Exit 0 with no output when ready — "ready" means binaries are present
-    AND at least one transcription path (local whisper.cpp preferred, cloud
+    AND at least one transcription path (local model preferred, cloud
     key as opt-in fallback) is available. On failure, print one actionable
     line to stderr and return:
       2 → binaries missing
@@ -312,8 +288,8 @@ def cmd_check() -> int:
     parts = []
     if s["missing_binaries"]:
         parts.append(f"missing binaries: {', '.join(s['missing_binaries'])}")
-    if not s["has_local_whisper"] and not s["has_api_key"]:
-        parts.append("no local whisper.cpp model/venv, and no cloud Whisper API key")
+    if not s["has_local_model"] and not s["has_api_key"]:
+        parts.append("no local speech model, and no cloud Whisper API key")
     installer = Path(__file__).resolve()
     sys.stderr.write(
         f"[watch] setup incomplete ({'; '.join(parts)}). "
@@ -321,7 +297,7 @@ def cmd_check() -> int:
     )
     sys.stderr.flush()
 
-    if s["missing_binaries"] and not (s["has_local_whisper"] or s["has_api_key"]):
+    if s["missing_binaries"] and not (s["has_local_model"] or s["has_api_key"]):
         return 4
     if s["missing_binaries"]:
         return 2
@@ -368,16 +344,14 @@ def cmd_install() -> int:
     else:
         print(f"[setup] config exists: {CONFIG_FILE}")
 
-    has_local, local_model = _have_local_whisper()
-    if not has_local:
-        has_local, local_model = _setup_local_whisper()
+    has_local = _have_local_model() or _setup_local_model()
 
     has_key, cloud_backend = _have_api_key()
     if has_local or has_key:
         _write_setup_complete()
         backend = "local" if has_local else cloud_backend
-        print(f"[setup] ready. whisper backend: {backend}"
-              + (f" ({local_model})" if has_local else ""))
+        print(f"[setup] ready. transcription backend: {backend}"
+              + (f" ({LOCAL_MODEL_ID})" if has_local else ""))
         if installed_deps:
             print("[setup] installed dependencies; /watch is fully set up.")
         return 0
@@ -385,12 +359,9 @@ def cmd_install() -> int:
     print("")
     print("[setup] one step left: enable a transcription path.")
     print("")
-    print(f"  No local whisper.cpp ggml model was found in:")
-    for d in LOCAL_MODEL_SEARCH_DIRS:
-        print(f"    {d}")
-    print(f"  Drop a ggml-*.bin model in {LOCAL_MODEL_DIR} (preferred — fully local, no")
-    print("  API key needed), or set WATCH_LOCAL_WHISPER_MODEL in the config to point at")
-    print("  one elsewhere, or set an opt-in cloud fallback key:")
+    print("  Installing the local speech model failed (see above). Fix that and re-run this")
+    print("  installer (preferred — fully local, no API key needed), or set an opt-in cloud")
+    print("  fallback key:")
     print(f"  Edit {CONFIG_FILE} and set either:")
     print("    GROQ_API_KEY=...    (opt-in cloud fallback; get one at console.groq.com/keys)")
     print("    OPENAI_API_KEY=...  (opt-in cloud fallback; get one at platform.openai.com/api-keys)")
@@ -399,33 +370,25 @@ def cmd_install() -> int:
     return 3
 
 
-def _setup_local_whisper() -> tuple[bool, Path | None]:
-    """Best-effort, idempotent local whisper.cpp setup: venv + pywhispercpp.
-
-    Does not fetch a model — only wires up the interpreter/package. If no
-    model is found on disk, this returns (False, None) and the caller falls
-    through to the cloud-key prompt.
-    """
-    model = _find_local_model()
-    if model is None:
-        return False, None  # no point installing pywhispercpp with nothing to run
-
+def _setup_local_model() -> bool:
+    """Idempotent local speech model setup: venv, package, model download (~0.9 GB)."""
+    steps = []
     if _venv_python() is None:
-        print(f"[setup] creating local whisper venv: {LOCAL_VENV}", file=sys.stderr)
-        result = subprocess.run([sys.executable, "-m", "venv", str(LOCAL_VENV)])
-        if result.returncode != 0:
-            print("[setup] venv creation failed; skipping local whisper setup", file=sys.stderr)
-            return False, None
-
-    if not _venv_has_pywhispercpp():
-        py = _venv_python()
-        print("[setup] installing pywhispercpp into local venv...", file=sys.stderr)
-        result = subprocess.run([str(py), "-m", "pip", "install", "--quiet", "pywhispercpp"])
-        if result.returncode != 0:
-            print("[setup] pywhispercpp install failed; skipping local whisper setup", file=sys.stderr)
-            return False, None
-
-    return True, model
+        steps.append(("creating local venv", [sys.executable, "-m", "venv", str(LOCAL_VENV)]))
+    py = str(LOCAL_VENV / "bin" / "python3")
+    if not _venv_has_transformers():
+        steps.append(("installing transformers", [py, "-m", "pip", "install", "--quiet", LOCAL_PACKAGE]))
+    if not _local_model_downloaded():
+        steps.append((f"downloading {LOCAL_MODEL_ID} (~0.9 GB)", [
+            py, "-c", "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1])",
+            LOCAL_MODEL_ID,
+        ]))
+    for label, cmd in steps:
+        print(f"[setup] {label}...", file=sys.stderr)
+        if subprocess.run(cmd).returncode != 0:
+            print(f"[setup] {label} failed; skipping local transcription setup", file=sys.stderr)
+            return False
+    return True
 
 
 def main() -> int:
